@@ -22,6 +22,7 @@ import { BlockList, isIP } from "node:net";
 
 import IntegrationConnection from "../models/integration.model.js";
 import { decrypt } from "../utils/encrypt.js";
+import { askVisionModels } from "./vision.js";
 
 const server = new McpServer({
   name: "automate-mcp-server",
@@ -1301,48 +1302,28 @@ IMPORTANT:
         apiKey: process.env.GOOGLE_API_KEY,
       });
 
-      const model =
-        process.env.GEMINI_VISION_MODEL ||
-        "gemini-2.5-flash";
+      // 7. Analyze the image. If one Gemini model is busy, a backup is tried.
+      const analysis = await askVisionModels(async (model) => {
+        const response = await ai.models.generateContent({
+          model,
+          contents: [
+            {
+              role: "user",
+              parts: [
+                { text: prompt },
+                { inlineData: { mimeType, data: base64Image } },
+              ],
+            },
+          ],
+        });
 
-      // 7. Analyze image using Gemini
-      const response = await ai.models.generateContent({
-        model,
-
-        contents: [
-          {
-            role: "user",
-            parts: [
-              {
-                text:
-                  prompt ||
-                  "Describe this image clearly and accurately. Only mention details supported by the image.",
-              },
-              {
-                inlineData: {
-                  mimeType,
-                  data: base64Image,
-                },
-              },
-            ],
-          },
-        ],
+        return response.text;
       });
 
-      // 8. Extract analysis
-      const analysis = response.text?.trim();
+      // Logs must go to stderr: stdout carries the MCP messages themselves
+      console.error("Image analysis completed successfully.");
 
-      if (!analysis) {
-        throw new Error(
-          "Gemini returned an empty image analysis."
-        );
-      }
-
-      console.log(
-        "Image analysis completed successfully."
-      );
-
-      // 9. Return result to MCP client
+      // 8. Return result to MCP client
       return {
         content: [
           {

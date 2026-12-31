@@ -1,6 +1,7 @@
 // What the status bubble above an agent says
 
 const ACTIVITY = {
+  "web.search": "Searching the web",
   "gmail.read": "Reading emails",
   "gmail.send": "Drafting email",
   "event.schedule": "Planning calendar",

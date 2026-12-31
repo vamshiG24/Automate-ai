@@ -81,7 +81,7 @@ The assessment is saved in the graph checkpoint *before* the approval node runs.
 ### Evaluation
 ```bash
 cd backend
-npm test           # 18 unit tests (risk engine + schedule maths)
+npm test           # 31 unit tests (risk engine, schedules, image fallback, rate limits, team chat)
 npm run evaluate   # 20 benign + attack scenarios, 3 approval policies compared
 ```
 

@@ -1,3 +1,4 @@
+import { MAX_SEARCHES, searchBudgetUsed } from "./searchBudget.js";
 import {
   StateGraph,
   MessagesAnnotation,
@@ -910,6 +911,7 @@ ${has("send_email") ? `EMAIL SENDING RULES:
    honestly instead of inventing an answer.
 6. If web search fails (for example it is not configured), explain
    the failure to the user.
+7. Search at most ${MAX_SEARCHES} times, so make each query count.
 
 ` : ""}GENERAL RULES:
 - Be concise and helpful.
@@ -957,16 +959,28 @@ const chatNode = async (state) => {
     isExplicitInstagramPublishRequest(humanText) &&
     !alreadyCalled;
  
+  // After enough searches the search tool is taken away, so the agent answers
+  const stopSearching = searchBudgetUsed(messages, lastHumanIndex);
+  const toolsWithoutSearch = agentTools.filter((tool) => tool.name !== "web_search");
+  const llmWithoutSearch = toolsWithoutSearch.length
+    ? llm.bindTools(toolsWithoutSearch)
+    : llm;
+
   const model = forcePublish
     ? llm.bindTools(agentTools, {
         tool_choice: "publish_instagram_image",
       })
-    : llmWithTools;
+    : stopSearching
+      ? llmWithoutSearch
+      : llmWithTools;
  
   try {
     const response = await model.invoke([
       new SystemMessage(systemPrompt),
       ...messages,
+      ...(stopSearching
+        ? [new SystemMessage("You have used all your web searches. Do not search again. Finish the task with the results above, and say what you could not confirm.")]
+        : []),
     ]);
 
     return { messages: [response] };

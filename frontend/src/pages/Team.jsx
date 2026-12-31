@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import {
   Brain, CalendarClock, CalendarDays, ChevronDown, ChevronUp, CircleCheck, CircleDashed,
-  CircleX, CornerDownRight, Hourglass, ImagePlus, LoaderCircle, Lock, Mail,
+  CircleX, CornerDownRight, Globe, Hourglass, ImagePlus, LoaderCircle, Lock, Mail,
   Play, Plus, ScanEye, Send, ShieldAlert, ShieldCheck, Sparkles, Trash2, Users,
 } from "lucide-react";
 
@@ -41,6 +41,7 @@ const EXAMPLES = [
 ];
 
 const CAPABILITY_META = {
+  "web.search": { label: "Web search", Icon: Globe },
   "gmail.read": { label: "Read emails", Icon: Mail },
   "gmail.send": { label: "Send emails", Icon: Send },
   "event.schedule": { label: "Calendar", Icon: CalendarDays },

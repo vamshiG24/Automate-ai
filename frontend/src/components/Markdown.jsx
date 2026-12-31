@@ -13,7 +13,11 @@ const escapeHash = (math) => math.replace(/(?<!\\)#/g, "\\#");
 
 // GPT-OSS sometimes writes browsing-style citations like 【1†L1-L4】 or 【1】;
 // show them as a plain " [1]" instead of the raw marker
-const cleanCitations = (text) => text.replace(/\s?【(\d+)(?:†[^】]*)?】/g, " [$1]");
+// Half-finished links like 【2](https://...)】 become normal links
+const cleanCitations = (text) =>
+  text
+    .replace(/【(\d+)\]\((https?:[^)\s]+)\)】?/g, "[$1]($2)")
+    .replace(/\s?【(\d+)(?:†[^】]*)?】/g, " [$1]");
 
 const normalizeMath = (text) =>
   cleanCitations(text)

@@ -3,6 +3,7 @@ import { SystemMessage, HumanMessage } from "@langchain/core/messages";
 import * as z from "zod/v4";
 
 import { CAPABILITIES, CAPABILITY_IDS } from "./capabilities.js";
+import { backupModel } from "./rateLimitRetry.js";
 
 // --------------------------------------------------
 // INSTRUCTION -> TEAM PLANNER
@@ -109,15 +110,21 @@ export const sanitizePlan = (plan) => {
 };
 
 export const planTeam = async (instruction) => {
-  const llm = new ChatGroq({
-    apiKey: process.env.GROQ_API_KEY,
-    model: process.env.GROQ_MODEL || "openai/gpt-oss-120b",
-    temperature: 0.2,
-    maxRetries: 4,
-    timeout: 45000,
-  });
+  const mainModel = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
 
-  const planner = llm.withStructuredOutput(planSchema, { name: "team_plan" });
+  const createPlanner = (model) =>
+    new ChatGroq({
+      apiKey: process.env.GROQ_API_KEY,
+      model,
+      temperature: 0.2,
+      maxRetries: 1,
+      timeout: 45000,
+    }).withStructuredOutput(planSchema, { name: "team_plan" });
+
+  // If the main model is rate limited, the other one plans the team
+  const planner = createPlanner(mainModel).withFallbacks([
+    createPlanner(backupModel(mainModel)),
+  ]);
 
   const plan = await planner.invoke([
     new SystemMessage(plannerPrompt()),

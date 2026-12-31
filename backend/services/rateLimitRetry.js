@@ -1,11 +1,20 @@
 import { continueAgentGraph } from "./agentGraph.service.js";
 
-// Groq's free tier allows ~8000 tokens per minute. LangChain only retries a
-// 429 when the provider's wait hint is short, so longer waits are handled
-// here: wait as long as the provider asks, then continue the SAME graph from
-// its last checkpoint (no duplicate user message, no repeated approved action).
+// Groq's free tier allows ~8000 tokens per minute for EACH model. When one
+// model hits its limit, the other one takes over straight away. Only when both
+// are limited do we wait as long as the provider asks. Either way the SAME graph
+// continues from its last checkpoint (no duplicate user message, no repeated
+// approved action).
 
-const MAX_RATE_LIMIT_RETRIES = 4;
+const MAX_RATE_LIMIT_RETRIES = 5;
+
+const MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"];
+
+// The model that takes over when `model` is rate limited
+export const backupModel = (model) => (model === MODELS[1] ? MODELS[0] : MODELS[1]);
+
+// Copy of the agent with another model (works for Mongoose documents too)
+const withModel = (agent, model) => ({ ...(agent.toObject?.() ?? agent), model });
 
 export const isRateLimit = (error) =>
   error?.status === 429 || /rate limit/i.test(error?.message || "");
@@ -19,21 +28,32 @@ const retryDelayMs = (error) => {
   return Math.min(Math.max(hinted + 1000, 3000), 65000);
 };
 
-export const withRateLimitRetry = async (firstCall, { agent, threadId, userId, label }) => {
+// `continueRun` and `wait` can be replaced in tests
+export const withRateLimitRetry = async (
+  firstCall,
+  { agent, threadId, userId, label, continueRun = continueAgentGraph, wait = sleep }
+) => {
   const since = Date.now();
 
   try {
     return await firstCall();
   } catch (error) {
     let lastError = error;
+    let current = agent;
 
     for (let attempt = 1; attempt <= MAX_RATE_LIMIT_RETRIES && isRateLimit(lastError); attempt++) {
-      const delay = retryDelayMs(lastError);
-      console.warn(`${label}: rate limited, retrying in ${Math.round(delay / 1000)}s`);
-      await sleep(delay);
+      current = withModel(current, backupModel(current.model || MODELS[0]));
+
+      if (attempt === 1) {
+        console.warn(`${label}: rate limited, switching to ${current.model}`);
+      } else {
+        const delay = retryDelayMs(lastError);
+        console.warn(`${label}: both models rate limited, retrying in ${Math.round(delay / 1000)}s`);
+        await wait(delay);
+      }
 
       try {
-        return await continueAgentGraph({ agent, threadId, userId, since });
+        return await continueRun({ agent: current, threadId, userId, since });
       } catch (retryError) {
         lastError = retryError;
       }

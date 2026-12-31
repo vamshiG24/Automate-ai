@@ -10,10 +10,18 @@ import {
 
 import { getCheckpointer } from "../config/langgraph-checkpointer.js";
 
-const model = new ChatGroq({
-  model: "openai/gpt-oss-120b",
-  apiKey: process.env.GROQ_API_KEY,
-});
+const createModel = (name) =>
+  new ChatGroq({
+    model: name,
+    apiKey: process.env.GROQ_API_KEY,
+    maxRetries: 1,
+    timeout: 30000,
+  });
+
+// The smaller model has its own rate limit and answers when the main one can't
+const model = createModel("openai/gpt-oss-120b").withFallbacks([
+  createModel("openai/gpt-oss-20b"),
+]);
 
 const chatNode = async (state) => {
   const response = await model.invoke(state.messages);

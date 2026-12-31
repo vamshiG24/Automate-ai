@@ -215,6 +215,8 @@ const getInstagramConfig = () => ({
   }`,
 });
 
+const isMissing = (value) => !value?.trim() || /^add |your_/i.test(value);
+
 // Start Instagram OAuth
 export const connectInstagram = async (req, res) => {
   try {
@@ -229,10 +231,12 @@ export const connectInstagram = async (req, res) => {
 
     const { appId, appSecret, configId, redirectUri } = getInstagramConfig();
 
-    if (!appId || !appSecret || !configId || !redirectUri) {
-      return res.status(500).json({
+    // Placeholder values from .env.example count as missing. Otherwise the user
+    // would be sent to a broken Facebook page.
+    if ([appId, appSecret, configId, redirectUri].some(isMissing)) {
+      return res.status(503).json({
         success: false,
-        message: "Instagram OAuth environment variables are missing",
+        message: "Instagram isn't set up on this server yet. The app owner must add the INSTAGRAM_ values from a Meta developer app.",
       });
     }
 
